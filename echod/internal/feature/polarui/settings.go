@@ -1,10 +1,7 @@
 package polarui
 
 import (
-	"fmt"
 	"strconv"
-	"strings"
-	"time"
 
 	"github.com/HuskerMinion/techo5/echod/internal/config"
 	"github.com/HuskerMinion/techo5/echod/internal/feature/alarm"
@@ -74,6 +71,7 @@ type settingsMessage struct {
 // setting is one line of the settings, with what a tap on it does.
 type setting struct {
 	id, label, sub, kind, value string
+	button                      string // what a "button" row's button says
 	on                          bool
 	press                       func(part int)
 	choices                     []string // what a "choice" row offers
@@ -82,7 +80,7 @@ type setting struct {
 }
 
 func categories() []string {
-	return []string{word("Display", "Schermo"), word("Sound", "Audio"), word("Alarms", "Sveglie"), word("General", "Generali"), word("About", "Informazioni")}
+	return []string{word("General", "Generali"), word("Display", "Schermo"), word("Sound", "Audio"), word("About", "Informazioni")}
 }
 
 func (u *UI) openSettings() {
@@ -157,7 +155,8 @@ func (u *UI) displaySettings() []setting {
 		choiceRow("answer", word("Answer stays", "La risposta resta"), answerNames, answer,
 			func(i int) { saved(config.Set().Screen().AnswerSeconds(answers[i])) }),
 		{id: "off", label: word("Screen off", "Spegni schermo"), sub: word("A touch wakes it", "Un tocco lo riaccende"), kind: "button",
-			press: func(int) { u.closeSettings(); u.apply(false, pct, true) }},
+			button: word("Turn off", "Spegni"),
+			press:  func(int) { u.closeSettings(); u.apply(false, pct, true) }},
 	}
 }
 
@@ -183,75 +182,6 @@ func (u *UI) soundSettings() []setting {
 	}
 }
 
-func alarmDays(days uint8) string {
-	if days == 0 {
-		return word("Once", "Una volta")
-	}
-	if days == 0x7f {
-		return word("Every day", "Ogni giorno")
-	}
-	names := [7]string{word("Sun", "Dom"), word("Mon", "Lun"), word("Tue", "Mar"), word("Wed", "Mer"), word("Thu", "Gio"), word("Fri", "Ven"), word("Sat", "Sab")}
-	var on []string
-	for i, name := range names {
-		if days&(1<<i) != 0 {
-			on = append(on, name)
-		}
-	}
-	return strings.Join(on, " ")
-}
-
-func alarmName(a config.Alarm) string {
-	return timeOfDay(time.Date(2000, 1, 1, a.Hour, a.Minute, 0, 0, time.Local))
-}
-
-func (u *UI) alarmSettings() []setting {
-	var rows []setting
-	var names []string
-	list := alarm.Get().View(time.Now()).Local
-	for _, a := range list {
-		sub := alarmDays(a.Days)
-		if a.Label != "" {
-			sub = a.Label + "  " + sub
-		}
-		names = append(names, alarmName(a)+"  "+sub)
-		rows = append(rows, setting{id: "alarm" + a.ID, label: alarmName(a), sub: sub, kind: "toggle", on: a.On, press: func(int) {
-			a.On = !a.On
-			saved(alarm.Get().Put(a))
-		}})
-	}
-	rows = append(rows, setting{id: "add", label: word("New alarm", "Nuova sveglia"), sub: word("Hours and minutes, such as 0730", "Ore e minuti, per esempio 0730"),
-		kind: "button", press: func(int) { u.newAlarm("") }})
-	if len(list) > 0 {
-		rows = append(rows, choiceRow("delete", word("Delete an alarm", "Elimina una sveglia"), names, -1,
-			func(i int) { saved(alarm.Get().Delete(list[i].ID)) }))
-	}
-	return rows
-}
-
-// newAlarm asks for a time, then rings at it every day.
-func (u *UI) newAlarm(note string) {
-	u.ask(entryState{title: word("New alarm", "Nuova sveglia"), note: note, keys: "digits", done: func(text string) {
-		hour, minute, err := parseTime(text)
-		if err != nil {
-			u.newAlarm(word("Type the time as 0730", "Scrivi l'ora come 0730"))
-			return
-		}
-		_, err = alarm.Get().Set(hour, minute, 0x7f, "")
-		saved(err)
-	}})
-}
-
-func parseTime(text string) (hour, minute int, err error) {
-	if len(text) < 3 || len(text) > 4 {
-		return 0, 0, fmt.Errorf("not a time: %q", text)
-	}
-	n, err := strconv.Atoi(text)
-	if err != nil || n < 0 || n/100 > 23 || n%100 > 59 {
-		return 0, 0, fmt.Errorf("not a time: %q", text)
-	}
-	return n / 100, n % 100, nil
-}
-
 func (u *UI) generalSettings() []setting {
 	codes := []string{"en", "it"}
 	language := 0
@@ -271,10 +201,11 @@ func (u *UI) generalSettings() []setting {
 		choiceRow("language", word("Language", "Lingua"), []string{"English", "Italiano"}, language,
 			func(i int) { saved(config.Set().Screen().Language(codes[i])) }),
 		zones,
-		{id: "wifi", label: "Wi-Fi", kind: "button", press: func(int) { u.closeSettings(); u.open("wifi") }},
+		{id: "wifi", label: "Wi-Fi", kind: "button", button: word("Choose", "Scegli"), press: func(int) { u.closeSettings(); u.open("wifi") }},
 		u.webSetting(),
 		{id: "apps", label: word("Weather, calendar, calls and more", "Meteo, calendario, chiamate e altro"), kind: "button",
-			press: func(int) { u.closeSettings(); u.open("apps") }},
+			button: word("Show", "Mostra"),
+			press:  func(int) { u.closeSettings(); u.open("apps") }},
 	}
 }
 
@@ -296,15 +227,13 @@ func (u *UI) aboutSettings() []setting {
 func (u *UI) settingRows(cat int) []setting {
 	switch cat {
 	case 1:
-		return u.soundSettings()
+		return u.displaySettings()
 	case 2:
-		return u.alarmSettings()
+		return u.soundSettings()
 	case 3:
-		return u.generalSettings()
-	case 4:
 		return u.aboutSettings()
 	}
-	return u.displaySettings()
+	return u.generalSettings()
 }
 
 func (u *UI) settingsMessage() settingsMessage {
@@ -317,7 +246,10 @@ func (u *UI) settingsMessage() settingsMessage {
 	for _, r := range u.settingRows(s.cat) {
 		row := settingsRow{ID: r.id, Label: r.label, Sub: r.sub, Kind: r.kind, Value: r.value, On: r.on, Swatches: []string{}}
 		if r.kind == "button" {
-			row.Button = word("Open", "Apri")
+			row.Button = r.button
+			if row.Button == "" {
+				row.Button = word("Open", "Apri")
+			}
 		}
 		m.Rows = append(m.Rows, row)
 		if s.picker == r.id {
@@ -354,7 +286,7 @@ func (u *UI) settingsTap(c command) {
 		if c.Cat >= 0 && c.Cat < len(categories()) {
 			set(c.Cat, "")
 		}
-		if c.Cat == 4 {
+		if c.Cat == 3 {
 			u.wifiScan()
 		}
 	case "dismiss":

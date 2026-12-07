@@ -32,6 +32,7 @@ func (u *UI) updateRows() []setting {
 
 	if version := updates.Offered(); version != "" {
 		return []setting{toggle, {id: "install", label: word("Install ", "Installa ") + version, kind: "button",
+			button: word("Install", "Installa"),
 			press: func(int) {
 				u.closeSettings()
 				go updates.Install(context.Background())
@@ -47,7 +48,8 @@ func (u *UI) updateRows() []setting {
 		checkFailed:   word("Could not check: try again", "Controllo non riuscito: riprova"),
 	}[checked]
 	return []setting{toggle, {id: "check", label: word("Check for updates", "Cerca aggiornamenti"), sub: answer, kind: "button",
-		press: func(int) { u.checkForUpdate() }}}
+		button: word("Check", "Cerca"),
+		press:  func(int) { u.checkForUpdate() }}}
 }
 
 func (u *UI) checkForUpdate() {
