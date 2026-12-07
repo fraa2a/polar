@@ -152,7 +152,20 @@ fn listen(ui: &Main, outbox: &Outbox) {
     let send = queue();
     ui.on_seek(move |value| send(Command::Seek { value }));
     let send = queue();
-    ui.on_apps(move || send(Command::Apps));
+    ui.on_alarm_save(move |row| {
+        send(Command::AlarmSave {
+            id: row.id.into(),
+            hour: row.hour,
+            minute: row.minute,
+            days: row.days,
+            on: row.on,
+            volume: row.volume,
+        })
+    });
+    let send = queue();
+    ui.on_alarm_delete(move |id| send(Command::AlarmDelete { id: id.into() }));
+    let send = queue();
+    ui.on_app(move |id| send(Command::App { id: id.into() }));
     let send = queue();
     ui.on_view_act(move |id, text| send(Command::Act { id: id.into(), text: text.into() }));
     let weak = ui.as_weak();
@@ -295,6 +308,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             }
                             Message::Page(page) => pages.apply(&ui, &page, italian(&ui)),
                             Message::Settings(settings) => settings::apply(&ui, &settings),
+                            Message::Alarms(alarms) => pages::alarms(&ui, &alarms),
                         }
                     }
                 }
@@ -319,8 +333,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         if touched.elapsed() >= IDLE_HOME {
             ui.set_sheet_open(false);
+            ui.set_editing_open(false);
             // The timers are in the blob, which stays, so the clock comes back whatever is running.
-            ui.set_page(0);
+            ui.set_page(ui.get_clock_slot());
         }
         // From a shell: nothing, the pulled-down settings, the full ones, and shut again.
         if SHEET.swap(false, Ordering::Relaxed) {

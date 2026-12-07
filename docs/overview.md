@@ -23,8 +23,7 @@ project started on:
 - **Screen**: clock and weather, the conversation as it happens, a now-playing page with song and
   artwork, a forecast page and a rain radar map, live views of Home Assistant cameras — the camera's own sound plays over the music, with a Mute
   control on the view — and of the Show's own camera, and
-  a swipe-down settings screen with its categories down the left (Display, Sound, Alarms,
-  Connections, Privacy, General) and each one's settings on a card beside them, a drawer in from the
+  a swipe-down settings screen with its categories down the left (General, Display, Sound, About) and each one's settings on a card beside them, a drawer in from the
   right edge with Cameras and Radio (and, once lists are chosen, a To-do tab with Home Assistant's to-do and
   shopping lists, on the Show, the Skylight and the Panel), and Wi-Fi setup with an on-screen keyboard. A first-run card
   shows once.
@@ -39,7 +38,7 @@ project started on:
   (Noise) on port 8940 with no server in between. See [cast.md](cast.md).
 
 - **Timers and alarms**: voice timers from Home Assistant count down under the clock; alarms are set
-  on the settings screen (Alarms) or with the `alarm_set` action, or followed from Home Assistant `input_datetime`
+  on the alarms page, by voice or with the `alarm_set` action, or followed from Home Assistant `input_datetime`
   helpers (`alarms_follow`), and ring from the device's own clock even when Home Assistant is down.
   A ringing timer or alarm takes the whole screen, lights a dark one, and offers Stop and Snooze
   (9 minutes unless changed); the alarm sound (Home Assistant, Beeps, Chimes, Bells, Gentle, Pulse or a recording of your own), whether it

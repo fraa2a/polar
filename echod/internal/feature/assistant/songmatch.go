@@ -43,7 +43,40 @@ func sameWord(asked, have string) bool {
 	if asked == have {
 		return true
 	}
-	return len(asked) >= 4 && strings.Contains(have, asked) || len(have) >= 4 && strings.Contains(asked, have)
+	if len(asked) >= 4 && strings.Contains(have, asked) || len(have) >= 4 && strings.Contains(asked, have) {
+		return true
+	}
+	// A name misheard by a letter or two, as "suprime" for "supreme": only for words long enough that
+	// a different word is not that close to them.
+	reach := 0
+	switch n := min(len([]rune(asked)), len([]rune(have))); {
+	case n >= 8:
+		reach = 2
+	case n >= 5:
+		reach = 1
+	}
+	return reach > 0 && distance(asked, have) <= reach
+}
+
+// distance is the number of letters to change, add or take away to turn a into b.
+func distance(a, b string) int {
+	x, y := []rune(a), []rune(b)
+	row := make([]int, len(y)+1)
+	for j := range row {
+		row[j] = j
+	}
+	for i := 1; i <= len(x); i++ {
+		diagonal := row[0]
+		row[0] = i
+		for j := 1; j <= len(y); j++ {
+			cost := 1
+			if x[i-1] == y[j-1] {
+				cost = 0
+			}
+			diagonal, row[j] = row[j], min(row[j]+1, row[j-1]+1, diagonal+cost)
+		}
+	}
+	return row[len(y)]
 }
 
 // share is the part of the query's words that the song's title and artist hold, from 0 to 1. A query with

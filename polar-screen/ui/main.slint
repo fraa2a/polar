@@ -9,6 +9,8 @@ import { Voice } from "voice.slint";
 import { TimerSetter, TimerRow } from "timers.slint";
 import { Blob, AlarmInfo } from "blob.slint";
 import { Sheet } from "sheet.slint";
+import { ToolsPage } from "tools.slint";
+import { AlarmsPage, AlarmEditor, AlarmRow } from "alarms.slint";
 import { Settings, SettingsRow, SettingsAction, SettingsOption } from "settings.slint";
 import { Ringing, Reminder, Music, Weather, RingInfo, MusicInfo, WeatherInfo, Day } from "pages.slint";
 
@@ -16,7 +18,7 @@ import { View, ViewInfo, ViewButton, ViewRow } from "view.slint";
 
 export { Words }
 export { ViewInfo, ViewButton, ViewRow }
-export { TimerRow, AlarmInfo, SettingsRow, SettingsAction, SettingsOption, RingInfo, MusicInfo, WeatherInfo, Day }
+export { TimerRow, AlarmInfo, AlarmRow, SettingsRow, SettingsAction, SettingsOption, RingInfo, MusicInfo, WeatherInfo, Day }
 
 export component Main inherits Window {
     width: 1280px;
@@ -45,6 +47,15 @@ export component Main inherits Window {
     // The alarm that rings next
     in property <AlarmInfo> alarm;
     in property <bool> volume-hint;
+    // The alarms the alarms page lists, and the volume one rings at when it has none of its own
+    in property <[AlarmRow]> alarm-list;
+    in property <int> alarm-ring;
+    in property <int> alarm-steps: 30;
+    // The alarm being edited, if one is
+    in-out property <bool> editing-open;
+    in-out property <AlarmRow> editing;
+    callback alarm-save(AlarmRow);
+    callback alarm-delete(string);
 
     // The full settings
     in property <bool> settings-open;
@@ -81,13 +92,17 @@ export component Main inherits Window {
 
     // Which page, and whether the settings are pulled down. The pages go side by side and are swiped
     // between: the clock, the weather (once there is some), and the timer to set.
-    in-out property <int> page: 0;
+    in-out property <int> page: 2;
     in-out property <bool> sheet-open;
-    property <int> pages: root.weather.shown ? 3 : 2;
-    property <int> timer-slot: root.weather.shown ? 2 : 1;
+    // Left of the clock, the timer to set and the alarms; right of it, the weather (once there is
+    // some) and the tools. A swipe from the right edge to the left goes towards the weather.
+    out property <int> clock-slot: 2;
+    property <int> pages: root.weather.shown ? 5 : 4;
+    property <int> weather-slot: 3;
+    property <int> tools-slot: root.weather.shown ? 4 : 3;
     // Whether the pages are the thing in front, to be swiped and to show their dots
     property <bool> pager-live: !root.settings-open && root.view.kind == "" && !root.sheet-open
-        && root.phase == "idle" && !root.ring.shown && root.reminder == "" && !root.boot
+        && !root.editing-open && root.phase == "idle" && !root.ring.shown && root.reminder == "" && !root.boot
         && !(root.music.shown && root.music.full);
 
     callback talk;
@@ -99,7 +114,7 @@ export component Main inherits Window {
     callback resume-timer(string);
     callback cancel-timer(string);
     callback all-settings;
-    callback apps;
+    callback app(string);
     in property <image> music-art;
     callback seek(float);
 
@@ -147,9 +162,19 @@ export component Main inherits Window {
                     }
                 ]
 
+                TimerSetter {
+                    x: 0;
+                    width: root.width;
+                    start(seconds) => {
+                        root.start-timer(seconds);
+                        // The timer lives in the blob from here on: back to the clock
+                        root.page = root.clock-slot;
+                    }
+                }
+
                 // The clock
                 Rectangle {
-                    x: 0;
+                    x: root.clock-slot * root.width;
                     width: root.width;
                     height: 100%;
                     Text {
@@ -193,39 +218,57 @@ export component Main inherits Window {
                     }
                 }
 
-                if root.weather.shown: Weather {
+                AlarmsPage {
                     x: root.width;
+                    width: root.width;
+                    alarms: root.alarm-list;
+                    open(row) => {
+                        root.editing = row;
+                        root.editing-open = true;
+                    }
+                    toggle(row, on) => {
+                        root.alarm-save({
+                            id: row.id, hour: row.hour, minute: row.minute, time: row.time,
+                            days: row.days, label: row.label, on: on, volume: row.volume,
+                        });
+                    }
+                    add => {
+                        root.editing = { id: "", hour: 7, minute: 0, time: "", days: 127, label: "", on: true, volume: 0 };
+                        root.editing-open = true;
+                    }
+                }
+
+                if root.weather.shown: Weather {
+                    x: root.weather-slot * root.width;
                     width: root.width;
                     weather: root.weather;
                     days: root.days;
                 }
 
-                TimerSetter {
-                    x: root.timer-slot * root.width;
+                ToolsPage {
+                    x: root.tools-slot * root.width;
                     width: root.width;
-                    start(seconds) => {
-                        root.start-timer(seconds);
-                        // The timer lives in the blob from here on: back to the clock
-                        root.page = 0;
+                    open(id) => {
+                        if (id == "settings") { root.all-settings(); } else { root.app(id); }
                     }
                 }
             }
         }
     }
 
-    // A page that was asked for by name (the apps, a voice) is turned to
+    // A page that was asked for by name (a voice) is turned to
     property <bool> weather-open: root.weather.open;
-    changed weather-open => { if (root.weather-open) { root.page = 1; } }
+    changed weather-open => { if (root.weather-open) { root.page = root.weather-slot; } }
     // Weather arriving or going moves the timer's page by one: stay where we were
     property <bool> weather-known: root.weather.shown;
     changed weather-known => {
         if (!root.weather.open) {
-            if (root.weather-known && root.page == 1) {
+            if (root.weather-known && root.page == 3) {
+                root.page = 4;
+            } else if (!root.weather-known && root.page == 4) {
+                root.page = 3;
+            } else if (!root.weather-known && root.page == 3) {
                 root.page = 2;
-            } else if (!root.weather-known && root.page == 2) {
-                root.page = 1;
-            } else if (!root.weather-known && root.page == 1) {
-                root.page = 0;
             }
         }
     }
@@ -274,10 +317,10 @@ export component Main inherits Window {
     }
 
     // Small icon buttons, top right: back to the clock (from another page, or the music's), talk, settings
-    if root.page != 0 || (root.music.shown && root.music.full): IconButton {
+    if root.page != root.clock-slot || (root.music.shown && root.music.full): IconButton {
         x: 1024px;
         y: 24px;
-        clicked => { root.page = 0; root.act("music_close"); }
+        clicked => { root.page = root.clock-slot; root.act("music_close"); }
         Image {
             source: @image-url("icons/clock-circle-bold.svg");
             x: (parent.width - self.width) / 2;
@@ -306,22 +349,6 @@ export component Main inherits Window {
         }
     }
 
-    // The volume, for a moment after it changes
-    if root.volume-hint && !root.sheet-open && root.phase == "idle": Rectangle {
-        x: 390px;
-        y: 740px;
-        width: 500px;
-        height: 12px;
-        border-radius: 6px;
-        background: Theme.track;
-        Rectangle {
-            x: 0;
-            width: parent.width * root.volume;
-            border-radius: 6px;
-            background: Theme.text;
-        }
-    }
-
     // Swipe down from the top edge opens the settings
     TouchArea {
         x: 120px;
@@ -342,6 +369,21 @@ export component Main inherits Window {
         pause(id) => { root.pause-timer(id); }
         resume(id) => { root.resume-timer(id); }
         cancel(id) => { root.cancel-timer(id); }
+    }
+
+    if root.editing-open: AlarmEditor {
+        data: root.editing;
+        ring: root.alarm-ring;
+        steps: root.alarm-steps;
+        save(row) => {
+            root.alarm-save(row);
+            root.editing-open = false;
+        }
+        delete(id) => {
+            root.alarm-delete(id);
+            root.editing-open = false;
+        }
+        close => { root.editing-open = false; }
     }
 
     if root.settings-open: Settings {
@@ -400,7 +442,48 @@ export component Main inherits Window {
         set-brightness(v) => { root.set-brightness(v); }
         set-mic(on) => { root.set-mic(on); }
         all-settings => { root.all-settings(); }
-        apps => { root.apps(); }
+        apps => { root.page = root.tools-slot; }
+    }
+
+    // The volume, for a moment after it changes, whoever changed it (the buttons, the voice, the
+    // sliders), over whatever page is up: a bar on the right edge, with its value.
+    if root.volume-hint && !root.sheet-open: Rectangle {
+        x: 1176px;
+        y: 160px;
+        width: 88px;
+        height: 480px;
+        border-radius: 44px;
+        background: Theme.surface;
+        Text {
+            y: 22px;
+            width: 100%;
+            horizontal-alignment: center;
+            text: Math.round(root.volume * 100) + "%";
+            font-size: 28px;
+            font-weight: 700;
+            color: Theme.text;
+        }
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: 72px;
+            width: 16px;
+            height: 292px;
+            border-radius: 8px;
+            background: Theme.track;
+            Rectangle {
+                y: parent.height * (1 - root.volume);
+                height: parent.height * root.volume;
+                border-radius: 8px;
+                background: Theme.accent;
+            }
+        }
+        Image {
+            source: root.volume <= 0 ? @image-url("icons/volume-off-bold.svg")
+                : root.volume < 0.5 ? @image-url("icons/volume-low-bold.svg")
+                : @image-url("icons/volume-high-bold.svg");
+            x: (parent.width - self.width) / 2;
+            y: 390px;
+        }
     }
 
     // The mark and the bar where the daemon's own splash has them, so one takes over from the other

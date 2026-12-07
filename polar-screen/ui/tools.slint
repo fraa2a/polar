@@ -1,0 +1,68 @@
+// The tools page: what can be opened by hand, as tiles in a page that scrolls.
+
+import { Theme } from "theme.slint";
+import { Words } from "words.slint";
+
+component Tile inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+    width: 300px;
+    height: 150px;
+    border-radius: 36px;
+    background: touch.pressed ? Theme.track : Theme.surface;
+    animate background { duration: 120ms; }
+    Text {
+        x: 28px;
+        width: parent.width - 56px;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.text;
+        font-size: 34px;
+        font-weight: 700;
+        color: Theme.text;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component ToolsPage inherits Rectangle {
+    // The id of the tile that was tapped: radar, calendar, todo, calls, missed, wifi or settings
+    callback open(string);
+
+    width: 100%;
+    height: 100%;
+
+    Text {
+        y: 118px;
+        width: 100%;
+        horizontal-alignment: center;
+        text: Words.tools-title;
+        font-size: 26px;
+        font-weight: 700;
+        letter-spacing: 6px;
+        color: Theme.accent;
+    }
+
+    Flickable {
+        x: 150px;
+        y: 170px;
+        width: 980px;
+        height: 560px;
+        content-height: 4 * 174px + 40px;
+        for tile[index] in [
+            { id: "radar", text: Words.rain-map },
+            { id: "calendar", text: Words.calendar },
+            { id: "todo", text: Words.lists },
+            { id: "calls", text: Words.call },
+            { id: "missed", text: Words.missed-alarms },
+            { id: "wifi", text: "Wi-Fi" },
+            { id: "settings", text: Words.settings },
+        ]: Tile {
+            x: Math.mod(index, 3) * 340px;
+            y: Math.floor(index / 3) * 174px;
+            text: tile.text;
+            clicked => { root.open(tile.id); }
+        }
+    }
+}

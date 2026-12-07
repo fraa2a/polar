@@ -29,9 +29,9 @@ func lavalinkTools() []tool {
 	return []tool{
 		{llm.Tool{
 			Name:        "play_song",
-			Description: "Find music on YouTube Music and play it on this device: a song by its title, or songs for a mood, a genre, an activity or an artist. Not for radio stations.",
+			Description: "Find music on YouTube Music and play it on this device: a song by its title, or songs for a mood, a genre, an activity or an artist. Not for radio stations. If it answers that nothing was played, nothing is playing: say what it found and ask which was meant.",
 			Parameters: object(map[string]any{
-				"query": str("What to search for. For a title, the title and the artist if said. For a mood or genre, a few search words, like \"chill lofi\" or \"musica italiana anni 80\"."),
+				"query": str("What to search for. For a title, the title and the artist if said, with the artist's name spelled the way the artist writes it, correcting what speech recognition may have misheard. For a mood or genre, a few search words, like \"chill lofi\" or \"musica italiana anni 80\". Do not call this when you are unsure which song or artist was meant: ask the person instead."),
 				"kind": map[string]any{
 					"type": "string", "enum": []string{"song", "mix"},
 					"description": "song for one particular song; mix for a mood, genre, activity or artist, which plays one song after another.",

@@ -4,7 +4,7 @@
 use slint::{Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 
 use crate::link::{Command, Page, View};
-use crate::{Day, Main, MusicInfo, RingInfo, ViewButton, ViewInfo, ViewRow, WeatherInfo};
+use crate::{AlarmRow, Day, Main, MusicInfo, RingInfo, ViewButton, ViewInfo, ViewRow, WeatherInfo};
 
 /// From Sunday, English then Italian.
 const WEEKDAYS: [[&str; 7]; 2] = [
@@ -206,4 +206,25 @@ pub fn command(what: &str) -> Option<Command> {
         "weather_close" => Command::WeatherClose,
         _ => return None,
     })
+}
+
+/// The alarms the alarms page lists.
+pub fn alarms(ui: &Main, alarms: &crate::link::Alarms) {
+    let rows: Vec<AlarmRow> = alarms
+        .list
+        .iter()
+        .map(|a| AlarmRow {
+            id: a.id.as_str().into(),
+            hour: a.hour,
+            minute: a.minute,
+            time: a.time.as_str().into(),
+            days: a.days,
+            label: a.label.as_str().into(),
+            on: a.on,
+            volume: a.volume,
+        })
+        .collect();
+    ui.set_alarm_list(slint::ModelRc::new(slint::VecModel::from(rows)));
+    ui.set_alarm_ring(alarms.ring);
+    ui.set_alarm_steps(alarms.steps);
 }

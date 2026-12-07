@@ -32,3 +32,16 @@ func TestNoMatchSaid(t *testing.T) {
 		t.Fatalf("said = %q", said)
 	}
 }
+
+func TestMisheardNames(t *testing.T) {
+	songs := []lavalink.Track{{Title: "Nuovo Mondo", Author: "Tha Supreme"}, {Title: "Younger", Author: "Someone"}}
+	if got := closeMatches("Nuovo Mondo Da Supreme", songs); len(got) != 1 || got[0].Author != "Tha Supreme" {
+		t.Fatalf("a name said Da Supreme found %v", got)
+	}
+	if got := closeMatches("Nuovo Mondo Suprime", songs); len(got) != 1 {
+		t.Fatalf("a name misheard by a letter found %v", got)
+	}
+	if got := closeMatches("Youngest", songs[1:]); len(got) != 0 {
+		t.Fatalf("a different word matched: %v", got)
+	}
+}

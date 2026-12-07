@@ -1,0 +1,343 @@
+// The alarms page, as on a phone: every alarm with its time, the days it repeats on and its volume, a
+// switch to turn it on or off, and a plus to add one. A tap on an alarm opens its editor.
+
+import { Theme, Slider, Switch } from "theme.slint";
+import { Words } from "words.slint";
+import { Arrow } from "timers.slint";
+
+export struct AlarmRow {
+    id: string,
+    hour: int,
+    minute: int,
+    // As the clock shows it, 12 or 24 hours.
+    time: string,
+    // Bit 0 is Sunday; none is once.
+    days: int,
+    label: string,
+    on: bool,
+    // In steps; zero follows the ring volume.
+    volume: int,
+}
+
+export global AlarmDays {
+    // Whether the weekday (0 is Sunday) is one of the days.
+    pure public function has(days: int, weekday: int) -> bool {
+        return Math.mod(Math.floor(days / Math.pow(2, weekday)), 2) == 1;
+    }
+
+    // The days with the weekday turned on or off.
+    pure public function toggled(days: int, weekday: int) -> int {
+        return AlarmDays.has(days, weekday) ? days - Math.pow(2, weekday) : days + Math.pow(2, weekday);
+    }
+
+    // What the days come to in a few words.
+    pure public function summary(days: int) -> string {
+        if (days == 0) { return Words.once; }
+        if (days == 127) { return Words.every-day; }
+        if (days == 62) { return Words.weekdays; }
+        if (days == 65) { return Words.weekends; }
+        return (AlarmDays.has(days, 1) ? Words.day-names[1] + " " : "")
+            + (AlarmDays.has(days, 2) ? Words.day-names[2] + " " : "")
+            + (AlarmDays.has(days, 3) ? Words.day-names[3] + " " : "")
+            + (AlarmDays.has(days, 4) ? Words.day-names[4] + " " : "")
+            + (AlarmDays.has(days, 5) ? Words.day-names[5] + " " : "")
+            + (AlarmDays.has(days, 6) ? Words.day-names[6] + " " : "")
+            + (AlarmDays.has(days, 0) ? Words.day-names[0] : "");
+    }
+}
+
+component Round inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked;
+    width: 62px;
+    height: 62px;
+    border-radius: 31px;
+    background: root.on ? Theme.accent : touch.pressed ? Theme.track : Theme.surface;
+    animate background { duration: 140ms; }
+    Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.text;
+        font-size: 26px;
+        font-weight: 700;
+        color: root.on ? Theme.accent-ink : Theme.text;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Entry inherits Rectangle {
+    in property <AlarmRow> data;
+    callback open;
+    callback toggle(bool);
+    height: 118px;
+    border-radius: 36px;
+    background: touch.pressed ? Theme.track : Theme.surface;
+    animate background { duration: 120ms; }
+    touch := TouchArea { clicked => { root.open(); } }
+
+    Text {
+        x: 40px;
+        y: 0;
+        width: 330px;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.data.time;
+        font-family: Theme.display;
+        font-size: 50px;
+        font-weight: 900;
+        color: root.data.on ? Theme.text : Theme.dim;
+        animate color { duration: 160ms; }
+    }
+    Text {
+        x: 400px;
+        y: 22px;
+        width: 330px;
+        text: root.data.label == "" ? AlarmDays.summary(root.data.days) : root.data.label + " · " + AlarmDays.summary(root.data.days);
+        font-size: 26px;
+        font-weight: 700;
+        color: root.data.on ? Theme.accent : Theme.dim;
+        overflow: elide;
+    }
+    Text {
+        x: 400px;
+        y: 66px;
+        width: 330px;
+        text: root.data.volume > 0 ? Words.volume + " " + Math.round(root.data.volume / 30 * 100) + "%" : Words.volume + " · " + Words.standard;
+        font-size: 24px;
+        color: Theme.dim;
+    }
+    Switch {
+        x: parent.width - self.width - 40px;
+        y: (parent.height - self.height) / 2;
+        on: root.data.on;
+        toggled(on) => { root.toggle(on); }
+    }
+}
+
+export component AlarmsPage inherits Rectangle {
+    in property <[AlarmRow]> alarms;
+    callback open(AlarmRow);
+    callback toggle(AlarmRow, bool);
+    callback add;
+
+    width: 100%;
+    height: 100%;
+
+    Text {
+        y: 118px;
+        width: 100%;
+        horizontal-alignment: center;
+        text: Words.alarms-title;
+        font-size: 26px;
+        font-weight: 700;
+        letter-spacing: 6px;
+        color: Theme.accent;
+    }
+
+    if root.alarms.length == 0: Text {
+        y: 330px;
+        width: 100%;
+        horizontal-alignment: center;
+        text: Words.no-alarms;
+        font-size: 36px;
+        color: Theme.dim;
+    }
+
+    Flickable {
+        x: 180px;
+        y: 170px;
+        width: 920px;
+        height: 560px;
+        content-height: max(self.height, root.alarms.length * 130px + 120px);
+        VerticalLayout {
+            spacing: 12px;
+            for item in root.alarms: Entry {
+                data: item;
+                open => { root.open(item); }
+                toggle(on) => { root.toggle(item, on); }
+            }
+        }
+    }
+
+    // Add one
+    Rectangle {
+        x: 1120px;
+        y: 652px;
+        width: 100px;
+        height: 100px;
+        border-radius: 50px;
+        background: add.pressed ? Theme.accent.darker(0.15) : Theme.accent;
+        Rectangle { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; width: 40px; height: 6px; border-radius: 3px; background: Theme.accent-ink; }
+        Rectangle { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; width: 6px; height: 40px; border-radius: 3px; background: Theme.accent-ink; }
+        add := TouchArea { clicked => { root.add(); } }
+    }
+}
+
+// One number of the time, raised or lowered by the arrows.
+component Digits inherits Rectangle {
+    in property <int> limit;
+    in-out property <int> value;
+    width: 240px;
+    height: 100%;
+    Arrow {
+        x: (parent.width - self.width) / 2;
+        y: 0;
+        icon: @image-url("icons/chevron-up-bold.svg");
+        step => { root.value = Math.mod(root.value + 1, root.limit); }
+    }
+    Text {
+        y: 100px;
+        width: 100%;
+        height: 140px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: (root.value < 10 ? "0" : "") + root.value;
+        font-family: Theme.display;
+        font-size: 110px;
+        font-weight: 900;
+        color: Theme.text;
+    }
+    Arrow {
+        x: (parent.width - self.width) / 2;
+        y: 250px;
+        icon: @image-url("icons/chevron-down-bold.svg");
+        step => { root.value = Math.mod(root.value - 1 + root.limit, root.limit); }
+    }
+}
+
+export component AlarmEditor inherits Rectangle {
+    // The alarm being changed; an empty id is a new one.
+    in property <AlarmRow> data;
+    in property <int> ring;
+    in property <int> steps;
+    callback save(AlarmRow);
+    callback delete(string);
+    callback close;
+
+    in-out property <int> hour;
+    in-out property <int> minute;
+    in-out property <int> days;
+    in-out property <int> volume;
+    property <bool> touched;
+    property <bool> fresh: root.data.id == "";
+
+    init => {
+        root.hour = root.data.hour;
+        root.minute = root.data.minute;
+        root.days = root.data.days;
+        root.volume = root.data.volume > 0 ? root.data.volume : root.ring;
+    }
+
+    width: 100%;
+    height: 100%;
+    background: black;
+    TouchArea { }
+
+    Text {
+        x: 120px;
+        y: 60px;
+        text: root.fresh ? Words.new-alarm : Words.alarm.to-uppercase();
+        font-size: 26px;
+        font-weight: 700;
+        letter-spacing: 6px;
+        color: Theme.accent;
+    }
+
+    Rectangle {
+        x: 100px;
+        y: 130px;
+        width: 560px;
+        height: 400px;
+        Digits { x: 0; limit: 24; value <=> root.hour; }
+        Text { x: 240px; y: 100px; width: 80px; height: 140px; horizontal-alignment: center; vertical-alignment: center; text: ":"; font-family: Theme.display; font-size: 100px; font-weight: 900; color: Theme.dim; }
+        Digits { x: 320px; limit: 60; value <=> root.minute; }
+    }
+
+    Text { x: 740px; y: 150px; text: Words.repeat; font-size: 24px; font-weight: 700; letter-spacing: 4px; color: Theme.dim; }
+    // Monday first
+    for weekday[index] in [1, 2, 3, 4, 5, 6, 0]: Round {
+        x: 740px + index * 72px;
+        y: 196px;
+        text: Words.day-letters[weekday];
+        on: AlarmDays.has(root.days, weekday);
+        clicked => { root.days = AlarmDays.toggled(root.days, weekday); }
+    }
+    Text {
+        x: 740px;
+        y: 276px;
+        width: 500px;
+        text: AlarmDays.summary(root.days);
+        font-size: 28px;
+        color: Theme.text;
+        overflow: elide;
+    }
+
+    Text { x: 740px; y: 350px; text: Words.volume.to-uppercase(); font-size: 24px; font-weight: 700; letter-spacing: 4px; color: Theme.dim; }
+    Text {
+        x: 740px + 500px - self.width;
+        y: 342px;
+        text: Math.round(root.volume / max(root.steps, 1) * 100) + "%";
+        font-size: 36px;
+        font-weight: 700;
+        color: Theme.text;
+    }
+    Slider {
+        x: 740px;
+        y: 396px;
+        width: 500px;
+        source: root.volume / max(root.steps, 1);
+        picked(v) => {
+            root.touched = true;
+            root.volume = max(1, Math.round(v * root.steps));
+        }
+    }
+
+    // Cancel, delete and save
+    Rectangle {
+        x: 100px;
+        y: 620px;
+        width: 240px;
+        height: 104px;
+        border-radius: 52px;
+        background: cancel.pressed ? Theme.track : Theme.surface;
+        Text { width: 100%; height: 100%; horizontal-alignment: center; vertical-alignment: center; text: Words.cancel; font-size: 34px; font-weight: 700; color: Theme.text; }
+        cancel := TouchArea { clicked => { root.close(); } }
+    }
+    if !root.fresh: Rectangle {
+        x: 364px;
+        y: 620px;
+        width: 240px;
+        height: 104px;
+        border-radius: 52px;
+        background: remove.pressed ? Theme.track : Theme.surface;
+        Text { width: 100%; height: 100%; horizontal-alignment: center; vertical-alignment: center; text: Words.delete; font-size: 34px; font-weight: 700; color: Theme.danger; }
+        remove := TouchArea { clicked => { root.delete(root.data.id); } }
+    }
+    Rectangle {
+        x: 740px;
+        y: 620px;
+        width: 500px;
+        height: 104px;
+        border-radius: 52px;
+        background: save.pressed ? Theme.accent.darker(0.15) : Theme.accent;
+        Text { width: 100%; height: 100%; horizontal-alignment: center; vertical-alignment: center; text: Words.save; font-size: 38px; font-weight: 700; color: Theme.accent-ink; }
+        save := TouchArea {
+            clicked => {
+                root.save({
+                    id: root.data.id,
+                    hour: root.hour,
+                    minute: root.minute,
+                    time: "",
+                    days: root.days,
+                    label: root.data.label,
+                    on: true,
+                    // The ring volume is followed until a volume is chosen
+                    volume: root.touched || root.data.volume > 0 ? root.volume : 0,
+                });
+            }
+        }
+    }
+}
