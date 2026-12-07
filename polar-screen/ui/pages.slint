@@ -24,6 +24,8 @@ export struct MusicInfo {
     has-art: bool,
     elapsed: string,
     total: string,
+    // What is left of the sleep timer, as a time; empty when none is set.
+    sleep: string,
 }
 
 export struct Day {
@@ -294,6 +296,7 @@ export component Music inherits Rectangle {
     callback next;
     callback previous;
     callback end;
+    callback sleep;
     callback seek(float);
 
     width: 100%;
@@ -382,6 +385,37 @@ export component Music inherits Rectangle {
         height: 88px;
         icon: @image-url("icons/stop-bold.svg");
         clicked => { root.end(); }
+    }
+
+    // The sleep timer: a tap goes to the next length, and after the longest it is off. Nothing rings
+    // when it ends: the music stops.
+    Rectangle {
+        x: 656px + 340px;
+        y: 676px;
+        width: 212px;
+        height: 88px;
+        border-radius: 44px;
+        background: root.music.sleep != "" ? Theme.accent : sleep-touch.pressed ? Theme.track : Theme.surface;
+        animate background { duration: 140ms; }
+        Image {
+            source: @image-url("icons/moon-bold.svg");
+            x: 22px;
+            y: (parent.height - self.height) / 2;
+            width: 40px;
+            height: 40px;
+            colorize: root.music.sleep != "" ? Theme.accent-ink : Theme.text;
+        }
+        Text {
+            x: 72px;
+            width: parent.width - 84px;
+            height: 100%;
+            vertical-alignment: center;
+            text: root.music.sleep != "" ? root.music.sleep : Words.sleep;
+            font-size: 28px;
+            font-weight: 700;
+            color: root.music.sleep != "" ? Theme.accent-ink : Theme.text;
+        }
+        sleep-touch := TouchArea { clicked => { root.sleep(); } }
     }
 }
 

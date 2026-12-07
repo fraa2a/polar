@@ -69,6 +69,8 @@ pub struct Music {
     pub position: f32,
     pub duration: f32,
     pub seekable: bool,
+    /// Seconds before the sleep timer stops the music; 0 for none.
+    pub sleep_left: u32,
     /// A file of RGBA pixels, "" for no cover.
     pub art: String,
     pub art_width: u32,
@@ -237,6 +239,7 @@ pub enum Command {
     MusicNext,
     MusicPrevious,
     MusicEnd,
+    SleepNext,
     WeatherClose,
     AlarmSave { id: String, hour: i32, minute: i32, days: i32, on: bool, volume: i32 },
     AlarmDelete { id: String },

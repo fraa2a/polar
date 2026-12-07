@@ -35,6 +35,9 @@ type musicPage struct {
 	Duration float64 `json:"duration"`
 	Seekable bool    `json:"seekable"` // a touch on the bar can move the track
 
+	// SleepLeft is the seconds before the sleep timer stops the music, 0 when none is set.
+	SleepLeft int `json:"sleep_left"`
+
 	Art       string `json:"art"` // a file of RGBA pixels, "" for no cover
 	ArtWidth  int    `json:"art_width"`
 	ArtHeight int    `json:"art_height"`
@@ -182,6 +185,7 @@ func (u *UI) music(now time.Time) *musicPage {
 	if !full {
 		return m
 	}
+	m.SleepLeft = int(media.Get().Sleep().Left().Round(time.Second).Seconds())
 	m.Position, m.Duration = u.trackPosition(radio.Title, m.Playing, now)
 	if m.Duration > 0 {
 		way, _ := dlna.Get().SeekWay()
