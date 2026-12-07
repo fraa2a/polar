@@ -165,7 +165,7 @@ fn listen(ui: &Main, outbox: &Outbox) {
     let send = queue();
     ui.on_alarm_delete(move |id| send(Command::AlarmDelete { id: id.into() }));
     let send = queue();
-    ui.on_apps(move || send(Command::Apps));
+    ui.on_app(move |id| send(Command::App { id: id.into() }));
     let send = queue();
     ui.on_view_act(move |id, text| send(Command::Act { id: id.into(), text: text.into() }));
     let weak = ui.as_weak();
@@ -335,7 +335,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ui.set_sheet_open(false);
             ui.set_editing_open(false);
             // The timers are in the blob, which stays, so the clock comes back whatever is running.
-            ui.set_page(0);
+            ui.set_page(ui.get_clock_slot());
         }
         // From a shell: nothing, the pulled-down settings, the full ones, and shut again.
         if SHEET.swap(false, Ordering::Relaxed) {

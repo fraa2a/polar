@@ -9,6 +9,7 @@ import { Voice } from "voice.slint";
 import { TimerSetter, TimerRow } from "timers.slint";
 import { Blob, AlarmInfo } from "blob.slint";
 import { Sheet } from "sheet.slint";
+import { ToolsPage } from "tools.slint";
 import { AlarmsPage, AlarmEditor, AlarmRow } from "alarms.slint";
 import { Settings, SettingsRow, SettingsAction, SettingsOption } from "settings.slint";
 import { Ringing, Reminder, Music, Weather, RingInfo, MusicInfo, WeatherInfo, Day } from "pages.slint";
@@ -91,12 +92,14 @@ export component Main inherits Window {
 
     // Which page, and whether the settings are pulled down. The pages go side by side and are swiped
     // between: the clock, the weather (once there is some), and the timer to set.
-    in-out property <int> page: 0;
+    in-out property <int> page: 2;
     in-out property <bool> sheet-open;
-    // The clock, the alarms, the weather (once there is some) and the timer to set
-    property <int> pages: root.weather.shown ? 4 : 3;
-    property <int> weather-slot: 2;
-    property <int> timer-slot: root.weather.shown ? 3 : 2;
+    // Left of the clock, the timer to set and the alarms; right of it, the weather (once there is
+    // some) and the tools. A swipe from the right edge to the left goes towards the weather.
+    out property <int> clock-slot: 2;
+    property <int> pages: root.weather.shown ? 5 : 4;
+    property <int> weather-slot: 3;
+    property <int> tools-slot: root.weather.shown ? 4 : 3;
     // Whether the pages are the thing in front, to be swiped and to show their dots
     property <bool> pager-live: !root.settings-open && root.view.kind == "" && !root.sheet-open
         && !root.editing-open && root.phase == "idle" && !root.ring.shown && root.reminder == "" && !root.boot
@@ -111,7 +114,7 @@ export component Main inherits Window {
     callback resume-timer(string);
     callback cancel-timer(string);
     callback all-settings;
-    callback apps;
+    callback app(string);
     in property <image> music-art;
     callback seek(float);
 
@@ -159,9 +162,19 @@ export component Main inherits Window {
                     }
                 ]
 
+                TimerSetter {
+                    x: 0;
+                    width: root.width;
+                    start(seconds) => {
+                        root.start-timer(seconds);
+                        // The timer lives in the blob from here on: back to the clock
+                        root.page = root.clock-slot;
+                    }
+                }
+
                 // The clock
                 Rectangle {
-                    x: 0;
+                    x: root.clock-slot * root.width;
                     width: root.width;
                     height: 100%;
                     Text {
@@ -232,32 +245,30 @@ export component Main inherits Window {
                     days: root.days;
                 }
 
-                TimerSetter {
-                    x: root.timer-slot * root.width;
+                ToolsPage {
+                    x: root.tools-slot * root.width;
                     width: root.width;
-                    start(seconds) => {
-                        root.start-timer(seconds);
-                        // The timer lives in the blob from here on: back to the clock
-                        root.page = 0;
+                    open(id) => {
+                        if (id == "settings") { root.all-settings(); } else { root.app(id); }
                     }
                 }
             }
         }
     }
 
-    // A page that was asked for by name (the apps, a voice) is turned to
+    // A page that was asked for by name (a voice) is turned to
     property <bool> weather-open: root.weather.open;
     changed weather-open => { if (root.weather-open) { root.page = root.weather-slot; } }
     // Weather arriving or going moves the timer's page by one: stay where we were
     property <bool> weather-known: root.weather.shown;
     changed weather-known => {
         if (!root.weather.open) {
-            if (root.weather-known && root.page == 2) {
+            if (root.weather-known && root.page == 3) {
+                root.page = 4;
+            } else if (!root.weather-known && root.page == 4) {
                 root.page = 3;
             } else if (!root.weather-known && root.page == 3) {
                 root.page = 2;
-            } else if (!root.weather-known && root.page == 2) {
-                root.page = 1;
             }
         }
     }
@@ -306,10 +317,10 @@ export component Main inherits Window {
     }
 
     // Small icon buttons, top right: back to the clock (from another page, or the music's), talk, settings
-    if root.page != 0 || (root.music.shown && root.music.full): IconButton {
+    if root.page != root.clock-slot || (root.music.shown && root.music.full): IconButton {
         x: 1024px;
         y: 24px;
-        clicked => { root.page = 0; root.act("music_close"); }
+        clicked => { root.page = root.clock-slot; root.act("music_close"); }
         Image {
             source: @image-url("icons/clock-circle-bold.svg");
             x: (parent.width - self.width) / 2;
@@ -431,7 +442,7 @@ export component Main inherits Window {
         set-brightness(v) => { root.set-brightness(v); }
         set-mic(on) => { root.set-mic(on); }
         all-settings => { root.all-settings(); }
-        apps => { root.apps(); }
+        apps => { root.page = root.tools-slot; }
     }
 
     // The volume, for a moment after it changes, whoever changed it (the buttons, the voice, the

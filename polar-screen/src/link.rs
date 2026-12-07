@@ -214,7 +214,7 @@ pub struct State {
 #[derive(Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Command {
-    Apps,
+    App { id: String },
     Act { id: String, text: String },
     MusicOpen,
     MusicClose,

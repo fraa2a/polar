@@ -239,9 +239,10 @@ func (u *UI) generalSettings() []setting {
 		zones,
 		{id: "wifi", label: "Wi-Fi", kind: "button", button: word("Choose", "Scegli"), press: func(int) { u.closeSettings(); u.open("wifi") }},
 		u.webSetting(),
-		{id: "apps", label: word("Weather, calendar, calls and more", "Meteo, calendario, chiamate e altro"), kind: "button",
-			button: word("Show", "Mostra"),
-			press:  func(int) { u.closeSettings(); u.open("apps") }},
+		{id: "place", label: word("Weather location", "Posizione del meteo"), kind: "button",
+			sub:    cmp.Or(config.Get().Home.Place.Name, word("Not set", "Non impostata")),
+			button: word("Set", "Imposta"),
+			press:  func(int) { u.closeSettings(); u.askPlace("") }},
 	}
 }
 

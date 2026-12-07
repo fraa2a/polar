@@ -21,7 +21,7 @@ import (
 
 // opened is what somebody asked to see, until they close it or it has been up long enough.
 type opened struct {
-	name   string // "" for nothing: "apps", "weather", "music", "radar", "calendar", "todo", "calls", "missed", "wifi"
+	name   string // "" for nothing: "weather", "music", "radar", "calendar", "todo", "calls", "missed", "wifi"
 	until  time.Time
 	offset int // the calendar's month, from this one
 	hidden map[string]bool
@@ -267,8 +267,6 @@ func (u *UI) openedScreen(now time.Time) *screenOf {
 	u.mu.Unlock()
 	var s *screenOf
 	switch name {
-	case "apps":
-		s = u.appsList()
 	case "calendar":
 		s = u.calendarList(now, offset)
 	case "todo":
@@ -283,23 +281,6 @@ func (u *UI) openedScreen(now time.Time) *screenOf {
 		return nil
 	}
 	s.button("close", word("Close", "Chiudi"), "", u.close)
-	return s
-}
-
-// appsList is what can be opened by hand.
-func (u *UI) appsList() *screenOf {
-	s := newScreen("list", word("Open", "Apri"))
-	for _, app := range []struct{ name, label string }{
-		{"weather", word("Weather", "Meteo")},
-		{"radar", word("Rain map", "Mappa pioggia")},
-		{"calendar", word("Calendar", "Calendario")},
-		{"todo", word("To-do lists", "Liste")},
-		{"calls", word("Call", "Chiama")},
-		{"missed", word("Missed alarms", "Sveglie perse")},
-		{"wifi", "Wi-Fi"},
-	} {
-		s.row(app.label, "", false, func() { u.open(app.name) })
-	}
 	return s
 }
 
