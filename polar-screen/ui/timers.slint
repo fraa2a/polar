@@ -16,7 +16,7 @@ export struct TimerRow {
 }
 
 // An arrow that steps a value once when it is pressed and goes on stepping while it is held.
-component Arrow inherits Rectangle {
+export component Arrow inherits Rectangle {
     in property <image> icon;
     callback step;
     width: 132px;

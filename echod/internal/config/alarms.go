@@ -94,6 +94,11 @@ type Alarm struct {
 	// always goes off here as well.
 	RingOn []string `json:"ring_on,omitempty"`
 
+	// Volume is how loud this alarm rings, in the media volume's steps (1 to VolumeSteps). Zero follows
+	// the device's ring volume (Alarms.RingVolume), which is what every alarm did before each could
+	// choose.
+	Volume int `json:"volume,omitempty"`
+
 	// Sunrise is this alarm's wake light, in minutes before it rings. Nothing follows the device's
 	// default (Alarms.SunriseMinutes), which is what every alarm had before each could choose;
 	// SunriseOff is none for this alarm whatever the default says.

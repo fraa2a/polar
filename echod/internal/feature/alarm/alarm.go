@@ -665,7 +665,12 @@ func (a *Alarms) fire(s source, now time.Time) {
 		a.silence = stop
 		goWake(func() { a.playWake(r, w, rise, s.resume, sound) })
 	} else {
-		a.silence = ring.StartRising("alarm", s.label, speaker.AlarmSound(a.Sound()), rise, a.rang)
+		if step := alarmVolume(key); step > 0 {
+			// An alarm with a volume of its own rings at it, rising to it when it rises.
+			a.silence = ring.StartAt("alarm", s.label, speaker.AlarmSound(a.Sound()), step, 1, rise, a.rang)
+		} else {
+			a.silence = ring.StartRising("alarm", s.label, speaker.AlarmSound(a.Sound()), rise, a.rang)
+		}
 	}
 	a.mu.Unlock()
 
@@ -692,6 +697,17 @@ func (a *Alarms) fire(s source, now time.Time) {
 			a.sayOverRing(words, r)
 		})
 	}
+}
+
+// alarmVolume is the volume the alarm with this id rings at, in steps; zero for the device's ring
+// volume, for an alarm that has no volume of its own and for one that is not set on the device.
+func alarmVolume(id string) int {
+	for _, al := range config.Get().Alarms.List {
+		if al.ID == id {
+			return min(max(al.Volume, 0), config.VolumeSteps)
+		}
+	}
+	return 0
 }
 
 // lights is whether s ringing holds the wake light at full: it has a wake light, or is the snooze of

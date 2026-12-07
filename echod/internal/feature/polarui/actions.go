@@ -60,6 +60,10 @@ func (u *UI) do(c command) {
 		}
 	case "timer_cancel":
 		timer.Get().Cancel(c.ID)
+	case "alarm_save":
+		u.saveAlarm(c)
+	case "alarm_delete":
+		u.deleteAlarm(c.ID)
 	case "apps":
 		u.open("apps")
 	case "settings":

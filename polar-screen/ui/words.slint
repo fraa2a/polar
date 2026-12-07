@@ -26,7 +26,7 @@ export global Words {
     out property <string> no-answer: root.italian ? "Non ho potuto rispondere" : "I could not answer";
     out property <string> stop: "Stop";
     out property <string> space: root.italian ? "spazio" : "space";
-    out property <string> apps: root.italian ? "Apri" : "Open";
+    out property <string> apps: "Apps";
     out property <string> snooze: root.italian ? "Posponi" : "Snooze";
     out property <string> silenced: root.italian ? "Silenziato" : "Silenced";
     out property <string> reminder: root.italian ? "PROMEMORIA" : "REMINDER";
@@ -34,7 +34,19 @@ export global Words {
     out property <string> humidity: root.italian ? "umidità" : "humidity";
     out property <string> playing: root.italian ? "In riproduzione: " : "Playing: ";
     out property <string> paused: root.italian ? "In pausa: " : "Paused: ";
+    out property <string> alarms-title: root.italian ? "SVEGLIE" : "ALARMS";
+    out property <string> new-alarm: root.italian ? "NUOVA SVEGLIA" : "NEW ALARM";
+    out property <string> no-alarms: root.italian ? "Nessuna sveglia" : "No alarms";
+    out property <string> repeat: root.italian ? "RIPETI" : "REPEAT";
+    out property <string> once: root.italian ? "Una volta" : "Once";
+    out property <string> every-day: root.italian ? "Ogni giorno" : "Every day";
+    out property <string> weekdays: root.italian ? "Giorni feriali" : "Weekdays";
+    out property <string> weekends: root.italian ? "Fine settimana" : "Weekends";
+    out property <string> standard: root.italian ? "predefinito" : "default";
+    out property <string> save: root.italian ? "Salva" : "Save";
+    out property <string> delete: root.italian ? "Elimina" : "Delete";
     // From Sunday
+    out property <[string]> day-names: root.italian ? ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     out property <[string]> day-letters: root.italian ? ["D", "L", "M", "M", "G", "V", "S"] : ["S", "M", "T", "W", "T", "F", "S"];
 
     pure public function press-to-snooze(minutes: int) -> string {

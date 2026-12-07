@@ -304,6 +304,7 @@ func (u *UI) refresh(now time.Time) {
 		u.mu.Unlock()
 	}
 	u.link.send("page", p)
+	u.link.send("alarms", u.alarmsMessage(now))
 	if u.settingsUp() {
 		u.link.send("settings", u.settingsMessage())
 	}

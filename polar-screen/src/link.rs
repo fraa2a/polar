@@ -27,6 +27,28 @@ pub enum Message {
     State(State),
     Settings(Settings),
     Page(Page),
+    Alarms(Alarms),
+}
+
+#[derive(Deserialize)]
+pub struct AlarmRow {
+    pub id: String,
+    pub hour: i32,
+    pub minute: i32,
+    pub time: String,
+    /// Bit 0 is Sunday.
+    pub days: i32,
+    pub label: String,
+    pub on: bool,
+    pub volume: i32,
+}
+
+#[derive(Deserialize)]
+pub struct Alarms {
+    pub list: Vec<AlarmRow>,
+    /// The volume an alarm with none of its own rings at.
+    pub ring: i32,
+    pub steps: i32,
 }
 
 #[derive(Deserialize)]
@@ -216,6 +238,8 @@ pub enum Command {
     MusicPrevious,
     MusicEnd,
     WeatherClose,
+    AlarmSave { id: String, hour: i32, minute: i32, days: i32, on: bool, volume: i32 },
+    AlarmDelete { id: String },
 }
 
 pub struct Link {

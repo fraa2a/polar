@@ -47,6 +47,12 @@ type command struct {
 	Cat    int    `json:"cat"`
 	Part   int    `json:"part"`
 	Opt    int    `json:"opt"`
+
+	// An alarm saved on the alarms page.
+	Hour   int `json:"hour"`
+	Minute int `json:"minute"`
+	Days   int `json:"days"`
+	Volume int `json:"volume"`
 }
 
 func (u *UI) listen() error {
