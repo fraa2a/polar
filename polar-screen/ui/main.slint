@@ -306,22 +306,6 @@ export component Main inherits Window {
         }
     }
 
-    // The volume, for a moment after it changes
-    if root.volume-hint && !root.sheet-open && root.phase == "idle": Rectangle {
-        x: 390px;
-        y: 740px;
-        width: 500px;
-        height: 12px;
-        border-radius: 6px;
-        background: Theme.track;
-        Rectangle {
-            x: 0;
-            width: parent.width * root.volume;
-            border-radius: 6px;
-            background: Theme.text;
-        }
-    }
-
     // Swipe down from the top edge opens the settings
     TouchArea {
         x: 120px;
@@ -401,6 +385,47 @@ export component Main inherits Window {
         set-mic(on) => { root.set-mic(on); }
         all-settings => { root.all-settings(); }
         apps => { root.apps(); }
+    }
+
+    // The volume, for a moment after it changes, whoever changed it (the buttons, the voice, the
+    // sliders), over whatever page is up: a bar on the right edge, with its value.
+    if root.volume-hint && !root.sheet-open: Rectangle {
+        x: 1176px;
+        y: 160px;
+        width: 88px;
+        height: 480px;
+        border-radius: 44px;
+        background: Theme.surface;
+        Text {
+            y: 22px;
+            width: 100%;
+            horizontal-alignment: center;
+            text: Math.round(root.volume * 100) + "%";
+            font-size: 28px;
+            font-weight: 700;
+            color: Theme.text;
+        }
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: 72px;
+            width: 16px;
+            height: 292px;
+            border-radius: 8px;
+            background: Theme.track;
+            Rectangle {
+                y: parent.height * (1 - root.volume);
+                height: parent.height * root.volume;
+                border-radius: 8px;
+                background: Theme.accent;
+            }
+        }
+        Image {
+            source: root.volume <= 0 ? @image-url("icons/volume-off-bold.svg")
+                : root.volume < 0.5 ? @image-url("icons/volume-low-bold.svg")
+                : @image-url("icons/volume-high-bold.svg");
+            x: (parent.width - self.width) / 2;
+            y: 390px;
+        }
     }
 
     // The mark and the bar where the daemon's own splash has them, so one takes over from the other
