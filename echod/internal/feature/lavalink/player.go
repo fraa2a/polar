@@ -84,6 +84,22 @@ func Play(songs []lavalink.Track) (lavalink.Track, error) {
 	return playFrom(run, 0, 1, false)
 }
 
+// Add puts songs at the end of the queue, behind what is playing. With nothing playing it is Play: it
+// starts them, and says so with true and the song that started.
+func Add(songs []lavalink.Track) (started lavalink.Track, playing bool, err error) {
+	once.Do(setUp)
+	_, ours := media.Get().Heard(home.LavalinkName)
+	queue.Lock()
+	if len(queue.songs) == 0 || !ours {
+		queue.Unlock()
+		started, err = Play(songs)
+		return started, true, err
+	}
+	queue.songs = append(queue.songs, songs...)
+	queue.Unlock()
+	return lavalink.Track{}, false, nil
+}
+
 // Skip moves step songs along the queue. Before the first song it starts that one again.
 func Skip(step int) error {
 	queue.Lock()

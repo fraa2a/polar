@@ -41,6 +41,21 @@ func lavalinkTools() []tool {
 			return playSong(argString(a, "query"), argString(a, "kind") == "mix")
 		}},
 		{llm.Tool{
+			Name: "add_to_queue",
+			Description: "Add music to the end of the queue of what is playing now on this device, without interrupting it: " +
+				"one more song by its title, or many songs for an artist, a mood or a genre. With nothing playing, it starts them. " +
+				"To play several songs of an artist, a playlist or an album, use kind mix, which adds all that are found, not just one.",
+			Parameters: object(map[string]any{
+				"query": str("What to search for, spelled the way the artist writes it. For a title, the title and the artist if said."),
+				"kind": map[string]any{
+					"type": "string", "enum": []string{"song", "mix"},
+					"description": "song for one particular song; mix for an artist, an album, a mood or a genre: every song found is added.",
+				},
+			}, "query", "kind"),
+		}, func(a map[string]any) (string, error) {
+			return queueSongs(argString(a, "query"), argString(a, "kind") == "mix")
+		}},
+		{llm.Tool{
 			Name:        "skip_song",
 			Description: "Go to the next or the previous song of the music playing now.",
 			Parameters: object(map[string]any{
@@ -112,6 +127,45 @@ func playSong(query string, mix bool) (string, error) {
 		said += fmt.Sprintf(", with %d more songs after it", len(songs)-1)
 	}
 	return said, nil
+}
+
+// queueSongs searches like playSong and adds what it finds behind what is playing.
+func queueSongs(query string, mix bool) (string, error) {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return "", errors.New("nothing was named to add")
+	}
+	c := config.Get().Lavalink
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	found, err := lavalink.Client{URL: c.URL, Password: c.Password}.Search(ctx, query)
+	if err != nil {
+		return "", err
+	}
+	if len(found) == 0 {
+		return "", fmt.Errorf("nothing was found for %q", query)
+	}
+	songs := found[:min(len(found), mostQueued)]
+	if !mix {
+		// As for playing one song: only one that holds what was asked for, and only the best of those.
+		songs = closeMatches(query, songs)
+		if len(songs) == 0 {
+			return noMatchSaid(query, found), nil
+		}
+		songs = songs[:1]
+	}
+	started, playing, err := player.Add(songs)
+	if err != nil {
+		return "", err
+	}
+	if playing {
+		said := fmt.Sprintf("nothing was playing, so it started: %q by %q", sayName(started.Title), sayName(started.Author))
+		if len(songs) > 1 {
+			said += fmt.Sprintf(", with %d more songs after it", len(songs)-1)
+		}
+		return said, nil
+	}
+	return fmt.Sprintf("added %d songs to the end of the queue, starting with %q by %q", len(songs), sayName(songs[0].Title), sayName(songs[0].Author)), nil
 }
 
 // noMatchSaid tells the model that nothing was played, and what the search found instead.

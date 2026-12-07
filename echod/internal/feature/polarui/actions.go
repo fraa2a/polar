@@ -91,6 +91,8 @@ func (u *UI) do(c command) {
 		u.seek(c.Value)
 	case "music_open":
 		u.open("music")
+	case "sleep_next":
+		nextSleep()
 	case "music_toggle":
 		transport(media.TransportToggle)
 	case "music_next":

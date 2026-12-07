@@ -84,7 +84,7 @@ export component Main inherits Window {
     in property <WeatherInfo> weather;
     in property <[Day]> days;
     // ring_stop, ring_snooze, reminder_done, music_toggle, music_next, music_previous, music_end,
-    // music_open, music_close
+    // music_open, music_close, sleep_next
     callback act(string);
 
     // Off the screen: a property nothing reads is dropped before the characters are gathered.
@@ -282,6 +282,7 @@ export component Main inherits Window {
         next => { root.act("music_next"); }
         previous => { root.act("music_previous"); }
         end => { root.act("music_end"); }
+        sleep => { root.act("sleep_next"); }
     }
 
     // Which page is up

@@ -255,6 +255,29 @@ func baseDeviceTools() []tool {
 				return "stopped anything playing", nil
 			}},
 
+		{llm.Tool{Name: "set_sleep_timer", Description: "Set the sleep timer: what is playing stops by itself after this many minutes. Nothing rings and nothing is announced; the music just stops. Use it when asked to play something for a while or until falling asleep, after starting the music. Asking again moves the time.",
+			Parameters: object(map[string]any{"minutes": num("How many minutes, 1 to 720.")}, "minutes")},
+			func(a map[string]any) (string, error) {
+				v, ok := argNumber(a, "minutes")
+				if !ok || v < 1 || v > 720 {
+					return "", errors.New("minutes is a number from 1 to 720")
+				}
+				m := int(math.Round(v))
+				media.Get().Sleep().Set(time.Duration(m) * time.Minute)
+				return fmt.Sprintf("the music will stop by itself in %d minutes", m), nil
+			}},
+
+		{llm.Tool{Name: "cancel_sleep_timer", Description: "Cancel the sleep timer, so what is playing keeps playing.",
+			Parameters: object(map[string]any{})},
+			func(map[string]any) (string, error) {
+				sleep := media.Get().Sleep()
+				if sleep.Left() <= 0 {
+					return "there was no sleep timer set", nil
+				}
+				sleep.Cancel()
+				return "the sleep timer is canceled", nil
+			}},
+
 		{llm.Tool{Name: "set_volume", Description: fmt.Sprintf("Set the speaker volume, 0 to %d.", media.VolumeSteps),
 			Parameters: object(map[string]any{"level": num(fmt.Sprintf("0 to %d.", media.VolumeSteps))}, "level")},
 			func(a map[string]any) (string, error) {
