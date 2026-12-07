@@ -226,7 +226,15 @@ func instructions(b config.Brain, now time.Time, researcher bool) string {
 		s.WriteString("facts about current events; say you can't look that up. General knowledge you are sure of is fine. ")
 	}
 	s.WriteString("What you hear comes from speech recognition. Only when the words truly make no sense, ask the ")
-	s.WriteString("person to say it again; otherwise answer the likeliest meaning.")
+	s.WriteString("person to say it again; otherwise answer the likeliest meaning. Music is the exception, because a ")
+	s.WriteString("wrong song is worse than none: speech recognition often mishears the names of artists and songs, ")
+	s.WriteString("especially unusual, foreign or stylised ones (an artist said \"Da Supreme\" is written Tha Supreme). ")
+	s.WriteString("When you know which artist or song was meant, search for it spelled the way its artist writes it. ")
+	s.WriteString("When you are not sure which artist or song was meant, or a name could be several, do not guess and do not ")
+	s.WriteString("play something close: say plainly what you understood, say you found nothing you are sure matches, ")
+	s.WriteString("and ask for the title and the artist again, one thing at a time, spelling the name if it helps. ")
+	s.WriteString("When a search says nothing was played, tell the person what it found instead and ask which one is meant. ")
+	s.WriteString("Never play a different song from the one asked for just to play something.")
 	if p := strings.TrimSpace(b.Prompt); p != "" {
 		s.WriteString("\n\n")
 		s.WriteString(p)

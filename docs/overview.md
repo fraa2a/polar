@@ -38,7 +38,7 @@ project started on:
   (Noise) on port 8940 with no server in between. See [cast.md](cast.md).
 
 - **Timers and alarms**: voice timers from Home Assistant count down under the clock; alarms are set
-  by voice or with the `alarm_set` action, or followed from Home Assistant `input_datetime`
+  on the alarms page, by voice or with the `alarm_set` action, or followed from Home Assistant `input_datetime`
   helpers (`alarms_follow`), and ring from the device's own clock even when Home Assistant is down.
   A ringing timer or alarm takes the whole screen, lights a dark one, and offers Stop and Snooze
   (9 minutes unless changed); the alarm sound (Home Assistant, Beeps, Chimes, Bells, Gentle, Pulse or a recording of your own), whether it

@@ -1,6 +1,9 @@
 package polarui
 
 import (
+	"cmp"
+	"math"
+	"slices"
 	"strconv"
 
 	"github.com/HuskerMinion/techo5/echod/internal/config"
@@ -10,8 +13,12 @@ import (
 	"github.com/HuskerMinion/techo5/echod/internal/feature/mute"
 	"github.com/HuskerMinion/techo5/echod/internal/feature/security"
 	"github.com/HuskerMinion/techo5/echod/internal/feature/timezone"
+	"github.com/HuskerMinion/techo5/echod/internal/feature/voice"
+	"github.com/HuskerMinion/techo5/echod/internal/feature/wakeword"
 	"github.com/HuskerMinion/techo5/echod/internal/hardware/speaker"
 	"github.com/HuskerMinion/techo5/echod/internal/layout"
+	"github.com/HuskerMinion/techo5/echod/internal/lib/safe"
+	"github.com/HuskerMinion/techo5/echod/internal/lib/wake"
 )
 
 // The parts of a settings row a tap can land on (settings.slint).
@@ -160,6 +167,35 @@ func (u *UI) displaySettings() []setting {
 	}
 }
 
+// wakeThresholdStep is how far a tap on the threshold moves it.
+const wakeThresholdStep = 0.05
+
+// wakeSettings are the wake word and how sure the device has to be before it wakes to it.
+func (u *UI) wakeSettings() []setting {
+	var ids, names []string
+	for _, m := range wake.Lib().Ours() {
+		ids = append(ids, m.ID)
+		names = append(names, cmp.Or(m.Phrase, m.ID))
+	}
+	current := config.Get().Wake.Slot(0)
+	chosen := slices.Index(ids, current.ID)
+	row := choiceRow("wake_word", word("Wake word", "Parola di attivazione"), names, chosen, func(i int) {
+		id := ids[i]
+		safe.Go("wake word from the screen", func() { voice.Get().ChooseWakeWord(id) })
+	})
+	if chosen < 0 {
+		row.value = word("None", "Nessuna")
+	}
+	threshold := current.Threshold
+	return []setting{row, {id: "wake_threshold", label: word("Wake threshold", "Soglia di attivazione"),
+		sub:  word("Higher: fewer false wakes. Lower: it wakes more easily", "Più alta: meno attivazioni a vuoto. Più bassa: si attiva più facilmente"),
+		kind: "stepper", value: strconv.Itoa(int(threshold*100+0.5)) + "%",
+		press: func(part int) {
+			next := math.Round((threshold+float64(step(part))*wakeThresholdStep)*100) / 100
+			wakeword.Get().SetThreshold(0, min(max(next, config.MinWakeThreshold), 0.99))
+		}}}
+}
+
 func (u *UI) soundSettings() []setting {
 	muted, _ := mute.Get().Muted()
 	sounds := speaker.AlarmSounds()
@@ -170,7 +206,7 @@ func (u *UI) soundSettings() []setting {
 		}
 	}
 	snooze := config.Get().Alarms.Snooze()
-	return []setting{
+	return append([]setting{
 		{id: "volume", label: "Volume", kind: "stepper", value: percent(float64(media.Get().Volume()) / media.VolumeSteps),
 			press: func(part int) { media.Get().Adjust(step(part)) }},
 		{id: "mic", label: word("Microphone", "Microfono"), kind: "toggle", on: !muted,
@@ -179,7 +215,7 @@ func (u *UI) soundSettings() []setting {
 			func(i int) { alarm.Get().SetSound(sounds[i], true) }),
 		{id: "snooze", label: word("Snooze", "Posticipa"), kind: "stepper", value: strconv.Itoa(snooze) + " min",
 			press: func(part int) { alarm.Get().SetSnooze(max(snooze+step(part), 1)) }},
-	}
+	}, u.wakeSettings()...)
 }
 
 func (u *UI) generalSettings() []setting {
