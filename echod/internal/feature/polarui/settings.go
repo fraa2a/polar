@@ -152,7 +152,7 @@ func (u *UI) displaySettings() []setting {
 			answer = i
 		}
 	}
-	return []setting{
+	rows := []setting{
 		{id: "brightness", label: word("Brightness", "Luminosità"), kind: "stepper", value: strconv.Itoa(pct) + "%",
 			press: func(part int) { u.apply(true, pct+step(part)*brightnessStep, true) }},
 		{id: "auto", label: word("Auto brightness", "Luminosità automatica"), kind: "toggle", on: auto,
@@ -165,6 +165,8 @@ func (u *UI) displaySettings() []setting {
 			button: word("Turn off", "Spegni"),
 			press:  func(int) { u.closeSettings(); u.apply(false, pct, true) }},
 	}
+	rows = append(rows, u.nightSettings()...)
+	return append(rows, u.nightNowRow())
 }
 
 // wakeThresholdStep is how far a tap on the threshold moves it.

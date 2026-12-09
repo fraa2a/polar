@@ -293,6 +293,7 @@ func (u *UI) endMusic() {
 // refresh sends the screen program whatever changed.
 func (u *UI) refresh(now time.Time) {
 	u.relightWhenRinging()
+	u.nightWatch(now)
 	u.link.send("state", u.state(now))
 
 	u.expire(now)

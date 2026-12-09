@@ -71,7 +71,7 @@ func runAirPlayReceiver(ctx context.Context, name string) {
 		slog.Warn("streaming: AirPlay 2 would not start; the classic receiver takes over until AirPlay starts again")
 	}
 	if writeConf(conf, shairportConf(name, meta, false, setsVolume)) {
-		supervise(ctx, program{name: "shairport-sync", path: shairportPath, args: []string{"-c", conf}, stdout: w, cred: cred})
+		supervise(ctx, program{name: "shairport-sync", path: shairportPath, args: []string{"-c", conf}, stdout: w, cred: cred, keep: keepAll})
 	}
 }
 
@@ -97,6 +97,9 @@ var airplay2Missing = func() string {
 	// Only the firewall's word, as root left it: a file another user made at the name is not.
 	if rootonly.File(noAirPlay2) {
 		return "the firewall could not let AirPlay 2 in (techo5-firewall)"
+	}
+	if airplay2Silent.Load() {
+		return "AirPlay 2 connected but sent no sound here"
 	}
 	if lo, err := net.InterfaceByName("lo"); err != nil || lo.Flags&net.FlagUp == 0 {
 		return "the loopback is down"
@@ -157,11 +160,70 @@ func runAirPlay2(ctx context.Context, conf string, out io.Writer, cred *syscall.
 		airplayPendingOut.Store(f)
 		defer func() { airplayPendingOut.Store(nil); f.Close() }()
 	}
+	safe.Go("airplay silence", func() { watchSilence(ctx, cancel) })
 	failed = superviseTries(ctx, program{name: "shairport-sync", path: shairport2Path, args: []string{"-c", conf}, stdout: out, cred: cred,
-		env: []string{"SPS_STDOUT_DELAY_FILE=" + airplayPendingFile}}, airplay2Tries)
+		env: []string{"SPS_STDOUT_DELAY_FILE=" + airplayPendingFile}, keep: keepAll}, airplay2Tries)
 	cancel()
 	<-clockDone
-	return failed || clockFailed.Load()
+	return failed || clockFailed.Load() || airplay2Silent.Load()
+}
+
+// keepAll keeps every line a program says, at Warn, so what shairport-sync complains of is in the log a
+// user sends: at its default verbosity it says only what goes wrong.
+func keepAll(string) bool { return true }
+
+// AirPlay 2 has more to go wrong between a phone and the speaker than the classic receiver: the session
+// and its volume come over one connection, but the audio and the clock (PTP) over others, which a network
+// can keep from the Echo while the phone still lists it, connects, and moves its volume slider. Then the
+// phone says it plays, and nothing ever arrives. watchSilence notices that, and ends the AirPlay 2 receiver
+// so the classic one, whose few fixed ports the firewall always lets through, takes over.
+var (
+	// airplay2Silent is set once an AirPlay 2 session played without a sound reaching us; AirPlay 2 is
+	// then left alone until the daemon restarts (airplay2Missing).
+	airplay2Silent atomic.Bool
+	// airplay2Silence is how long a sender that says it plays may send no audio before that is concluded.
+	airplay2Silence = 10 * time.Second
+	// silencePoll is how often watchSilence looks.
+	silencePoll = 500 * time.Millisecond
+	// airplaySenderPaused is whether the sender has paused on its own, when it sends nothing.
+	airplaySenderPaused atomic.Bool
+)
+
+// watchSilence follows the sender's plays (airplayStarts) and the audio that comes (received), until ctx
+// ends, and when a sender has said it plays for airplay2Silence without a byte of audio since, sets
+// airplay2Silent and calls stop.
+func watchSilence(ctx context.Context, stop func()) {
+	seen := airplayStarts.count()
+	var since time.Time // when the sender last said it plays, zero once audio has come since
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(silencePoll):
+		}
+		now := time.Now()
+		if n := airplayStarts.count(); n != seen {
+			seen, since = n, now
+		}
+		if since.IsZero() {
+			continue
+		}
+		if at := receivedAt.Load(); at != 0 && at >= since.UnixNano() {
+			since = time.Time{}
+			continue
+		}
+		if airplaySenderPaused.Load() {
+			since = now
+			continue
+		}
+		if now.Sub(since) >= airplay2Silence {
+			slog.Warn("streaming: an AirPlay 2 sender plays but no audio arrives; the classic receiver takes over",
+				"waited", airplay2Silence)
+			airplay2Silent.Store(true)
+			stop()
+			return
+		}
+	}
 }
 
 // The ports the classic receiver is reached on, fixed so a firewall can let them through (the Dot's does):
@@ -309,7 +371,10 @@ func readAirPlayMetadata(ctx context.Context, path string) {
 	// drops what it cannot write.
 	covers := &latest{do: func(b []byte) { home.ReceivedPicture(home.AirPlayName, b) }}
 	session := &airplaySession{remote: airplayRemote, starts: airplayStarts,
-		paused: func(paused bool) { media.Get().ReceiverPaused(home.AirPlayName, paused) },
+		paused: func(paused bool) {
+			airplaySenderPaused.Store(paused)
+			media.Get().ReceiverPaused(home.AirPlayName, paused)
+		},
 		gone:   func() { media.Get().ReceiverGone(home.AirPlayName) },
 		volume: airplayVolume,
 	}

@@ -19,6 +19,10 @@ type Screen struct {
 	// empty is the same as every other night.
 	NightWeekend string `json:"night_weekend,omitempty"`
 
+	// PolarNight is what Polar's screen does through the night hours (Night): empty for nothing, "dim" for
+	// the backlight at NightLightLevel, "dark" for the screen out, a touch lighting it for a few seconds.
+	PolarNight string `json:"polar_night,omitempty"`
+
 	// NightLight keeps a Show's screen on at a faint glow through the night instead of putting it out;
 	// a touch brings it up to its brightness for a while.
 	NightLight bool `json:"night_light,omitempty"`
@@ -363,6 +367,13 @@ func (w ScreenWriter) ThemeMode(v string) error {
 // Themes saves both modes' themes and the mode at once, as the setup page sets them.
 func (w ScreenWriter) Themes(dark, light, mode string) error {
 	return w.st.Update(func(c *Config) { c.Screen.Theme, c.Screen.LightTheme, c.Screen.ThemeMode = dark, light, mode })
+}
+
+func (w ScreenWriter) PolarNight(v string) error {
+	if v != "dim" && v != "dark" {
+		v = ""
+	}
+	return w.st.Update(func(c *Config) { c.Screen.PolarNight = v })
 }
 
 func (w ScreenWriter) NightLightLevel(v int) error {

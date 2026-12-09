@@ -37,6 +37,7 @@ func (u *UI) do(c command) {
 			u.apply(true, pct, false)
 		}
 		u.stay()
+		u.wake() // a dark night screen lights for a touch (night.go)
 	case "volume":
 		media.Get().Set(int(min(max(c.Value, 0), 1)*media.VolumeSteps + 0.5))
 	case "brightness":

@@ -39,6 +39,8 @@ the other Echo Shows would not get a usable screen, and the installer refuses th
   to forget them).
 * **Settings from a browser.** Switch **Web settings** on in the Echo's General settings, and the page
   stays up on your network until you switch it off; each browser is let in once, by a tap on the Echo.
+* **A night mode.** Through hours you choose the screen is very dim, or out altogether with a touch
+  lighting it for a few seconds.
 * **English and Italian**, switched from the settings.
 * **Its own releases and updates**, signed, installed at night, with automatic rollback.
 
@@ -50,7 +52,7 @@ the other Echo Shows would not get a usable screen, and the installer refuses th
 * Songs by voice from YouTube Music, through your own [Lavalink server](lavalink/README.md).
 * Weather, calendar, to-do lists, notifications, calls, cameras, video and photos.
 
-TECHO5's Home Assistant dashboards, decks, add-on screens, clock styles, skins, themes, night mode
+TECHO5's Home Assistant dashboards, decks, add-on screens, clock styles, skins, themes
 and music library browser are not part of Polar.
 
 Over Bluetooth there is no cover art: phones send it through a second connection (OBEX) that Polar

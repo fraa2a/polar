@@ -82,6 +82,11 @@ type UI struct {
 	actions map[string]func(text string) // what the view on screen can do, the Run goroutine's
 	frames  frames
 	held    heldPosition
+
+	// forcedUntil is the end of a night started by hand (night.go), nightKey what the night last asked of
+	// the backlight (the Run goroutine's).
+	forcedUntil time.Time
+	nightKey    string
 	// hadMusic is whether there was music at the last look.
 	hadMusic bool
 }
@@ -150,14 +155,15 @@ func build() *UI {
 }
 
 // addonScreen is the screen as add-ons granted device.state are told of it. Polar has no idle dimming
-// and no night clock, so the screen is on or off and it is never night.
-func (u *UI) addonScreen() (state string, night bool) {
+// and no night clock: the screen is on or off, and it is night through the night mode's hours.
+func (u *UI) addonScreen() (state string, isNight bool) {
+	n := u.nightAt(time.Now())
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if !u.on {
-		return addonapi.ScreenOff, false
+	if !u.on || n.out() {
+		return addonapi.ScreenOff, n.active
 	}
-	return addonapi.ScreenOn, false
+	return addonapi.ScreenOn, n.active
 }
 
 // Name is the component's.
@@ -284,6 +290,7 @@ func (u *UI) lux(float64) {
 // relight sets the backlight for the screen's state and the room's light, at once or a step toward it.
 func (u *UI) relight(jump bool) {
 	lux, _, haveLux := ambient.Get().Current()
+	n := u.nightAt(time.Now())
 	u.mu.Lock()
 	target := 0.0
 	if u.on {
@@ -293,6 +300,11 @@ func (u *UI) relight(jump bool) {
 			target *= math.Min(math.Max(share, dimmestShare), 1)
 		}
 		target = math.Max(target, backlightFloor)
+		if n.out() {
+			target = 0
+		} else if n.active {
+			target = math.Min(target, float64(n.level))
+		}
 	}
 	if jump || u.level == 0 {
 		u.level = target

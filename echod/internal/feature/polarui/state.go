@@ -99,12 +99,13 @@ func linger() time.Duration {
 }
 
 func (u *UI) state(now time.Time) state {
+	dark := u.nightAt(now).out()
 	u.mu.Lock()
 	view, at := u.voice, u.voiceAt
 	s := state{
 		Type:         "state",
 		Lang:         lang(),
-		On:           u.on,
+		On:           u.on && !dark,
 		Brightness:   float64(u.ceiling) / 100,
 		SettingsOpen: u.settings.open,
 		Phase:        view.Phase,
